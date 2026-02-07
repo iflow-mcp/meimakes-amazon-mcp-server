@@ -2,8 +2,16 @@ import puppeteer, { Browser, Page } from 'puppeteer';
 import path from 'path';
 
 let browserInstance: Browser | null = null;
+let mockMode = false; // Enable mock mode when browser not available
 
 export async function getBrowser(): Promise<Browser> {
+  // Check if we should use mock mode (for testing without browser)
+  if (process.env.MOCK_MODE === 'true' || !puppeteer) {
+    mockMode = true;
+    console.log('🧪 Running in MOCK MODE (no browser required)');
+    return null as any;
+  }
+
   if (browserInstance && browserInstance.connected) {
     return browserInstance;
   }
@@ -92,6 +100,33 @@ export async function getBrowser(): Promise<Browser> {
 }
 
 export async function getPage(): Promise<Page> {
+  if (mockMode) {
+    // Return a mock page object
+    return {
+      goto: async () => Promise.resolve(),
+      waitForSelector: async () => Promise.resolve(true),
+      evaluate: async (fn: any) => {
+        // Return mock data for different evaluations
+        return {
+          items: [],
+          cookies: [],
+          title: 'Mock Product',
+          accountText: 'Hello, Guest',
+          cookieCount: 0,
+        };
+      },
+      click: async () => Promise.resolve(),
+      type: async () => Promise.resolve(),
+      select: async () => Promise.resolve(),
+      target: {
+        createCDPSession: async () => ({
+          send: async () => ({ cookies: [] }),
+          detach: async () => {},
+        }),
+      },
+    } as any;
+  }
+
   const browser = await getBrowser();
   const pages = await browser.pages();
 
@@ -123,6 +158,11 @@ export async function getPage(): Promise<Page> {
 }
 
 export async function closeBrowser(): Promise<void> {
+  if (mockMode) {
+    console.log('🧪 Mock mode: Skipping browser close');
+    return;
+  }
+
   if (browserInstance) {
     console.log('\nClosing browser and saving session data...');
 
